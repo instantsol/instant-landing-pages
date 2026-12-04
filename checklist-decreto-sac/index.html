@@ -261,7 +261,13 @@
 
     /* Checklist liberado após o envio */
     .checklist-area { margin-top: 36px; }
+    .checklist-area { scroll-margin-top: 96px; }
     .checklist-area[hidden] { display:none; }
+    .form-after { margin-top:14px; display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; font-size:14px; color:var(--muted); }
+    .form-after[hidden], .form-done[hidden], .form-shell[hidden] { display:none; }
+    .form-done { background:#fff; border:1px solid #bfe4f6; border-radius:24px; padding:28px; box-shadow:var(--shadow); text-align:center; }
+    .form-done b { display:block; font-family:Manrope; font-size:20px; color:var(--navy); margin-bottom:6px; }
+    .form-done span { color:var(--muted); font-size:14px; }
     .cl-card { background:#fff; border:1px solid #dbe8ef; border-radius:24px; padding: 32px; box-shadow: var(--shadow); }
     .cl-head { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; flex-wrap:wrap; margin-bottom: 10px; }
     .cl-head h2 { font-size: 30px; margin: 6px 0 6px; }
@@ -542,7 +548,7 @@
           <div class="proposal-copy">
             <span class="section-kicker">Checklist gratuito</span>
             <h2>Receba o checklist de adequação ao novo decreto do SAC</h2>
-            <p>Preencha o formulário e o checklist é liberado aqui mesmo, logo abaixo. Marque cada item, veja seu resultado e salve em PDF para alinhar atendimento, TI, jurídico e RH.</p>
+            <p>Preencha o formulário e abra o checklist aqui mesmo, logo abaixo. O link também chega no seu e-mail. Marque cada item, veja seu resultado e salve em PDF para alinhar atendimento, TI, jurídico e RH.</p>
             <div class="blocks">
               <div class="block"><span class="block-n">1</span>Escopo e canais<em>3 perguntas</em></div>
               <div class="block"><span class="block-n">2</span>Atendimento humano e canal 24h<em>3 perguntas</em></div>
@@ -555,6 +561,7 @@
             <div class="disclaimer">Ao enviar, você autoriza o contato da Instant Solutions sobre esta solicitação, conforme a <a href="https://www.instant.com.br/politica-de-privacidade/" target="_blank" rel="noopener">Política de Privacidade</a>. O checklist é informativo e não substitui a análise jurídica.</div>
           </div>
 
+          <div class="form-col">
           <div class="form-shell" id="form-shell">
             <div class="form-top">
               <b>Acesse o checklist gratuito</b>
@@ -573,6 +580,15 @@
               allow="clipboard-write"
               title="Formulário para receber o checklist de adequação ao novo decreto do SAC"
             ></iframe>
+          </div>
+          <div class="form-done" id="form-done" hidden>
+            <b>✓ Checklist liberado</b>
+            <span>Role a página: as 20 perguntas estão logo abaixo.</span>
+          </div>
+          <div class="form-after" id="form-after">
+            <span>Já enviou o formulário?</span>
+            <button type="button" class="btn btn-ghost" id="open-checklist" data-cta="abrir_checklist">Abrir o checklist</button>
+          </div>
           </div>
         </div>
 
@@ -947,21 +963,37 @@
         }
       }
 
-      function unlockChecklist(scroll) {
-        if (!area.hidden) return;
-        try { localStorage.setItem('instant_checklist_sac_unlocked', '1'); } catch(e) {}
-        area.hidden = false;
-        render();
-        dl.push({event:'checklist_unlocked'});
-        if (scroll) area.scrollIntoView({behavior:'smooth', block:'start'});
+      // O formulário do Kwik hoje só avisa a altura (não o envio). Por isso há o botão "Abrir o checklist"
+      // logo abaixo dele. Quando o Kwik passar a enviar "kwik-form-submitted", a liberação fica automática.
+      function unlockChecklist(scroll, hideForm) {
+        const after = document.getElementById('form-after');
+        if (after) after.hidden = true;
+        if (hideForm) {
+          const shell = document.getElementById('form-shell'), done = document.getElementById('form-done');
+          if (shell) shell.hidden = true;
+          if (done) done.hidden = false;
+        }
+        if (area.hidden) {
+          try { localStorage.setItem('instant_checklist_sac_unlocked', '1'); } catch(e) {}
+          area.hidden = false;
+          render();
+          dl.push({event:'checklist_unlocked'});
+        }
+        // Espera o navegador terminar o salto para a âncora (#checklist) antes de rolar.
+        if (scroll) setTimeout(function(){ area.scrollIntoView({behavior:'smooth', block:'start'}); }, 500);
       }
+      const openBtn = document.getElementById('open-checklist');
+      if (openBtn) openBtn.addEventListener('click', function () {
+        dl.push({event:'checklist_open_manual'});
+        unlockChecklist(true, false);
+      });
       // Quem já enviou o formulário neste navegador vê o checklist ao voltar.
       // Os e-mails da jornada no Kwik usam ?acesso=checklist para abrir o checklist em qualquer dispositivo.
       let viaEmail = false;
       try { viaEmail = new URLSearchParams(location.search).get('acesso') === 'checklist'; } catch(e) {}
       try {
         if (viaEmail || localStorage.getItem('instant_checklist_sac_unlocked') === '1') {
-          unlockChecklist(viaEmail);
+          unlockChecklist(viaEmail, true);
           if (viaEmail) dl.push({event:'checklist_return', access:'email_link'});
         }
       } catch(e) {}
