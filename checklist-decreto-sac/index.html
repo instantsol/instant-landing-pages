@@ -31,21 +31,27 @@
         });
       }
     } catch(e) { /* Armazenamento indisponível: manter denied. */ }
-    // Contexto da página para o GTM (usar como variáveis de camada de dados).
-    window.dataLayer.push({
-      page_type:'landing_page', content_group:'decreto-sac',
-      campaign_topic:'novo-decreto-do-sac', lead_magnet:'checklist-decreto-sac'
-    });
   </script>
-  <!-- GTM das páginas Instant (mesmo contêiner de /instant-cloud-voice/ e /rtm/).
-       GA4, conversão do Google Ads (AW-10875950057) e LinkedIn Insight devem ser configurados DENTRO do GTM,
-       disparando no evento generate_lead. Não instalar gtag direto para evitar contagem dupla. -->
+  <!-- Google tag direta (sem GTM): GA4 G-45TNLSTHSZ (Instant Solutions – GA4) + Google Ads AW-10875950057.
+       Se um dia a página voltar a usar o GTM, REMOVER este bloco para não contar tudo em dobro. -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-45TNLSTHSZ"></script>
   <script>
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-K2QS38PD');
+    var GA4_ID = 'G-45TNLSTHSZ';
+    var ADS_ID = 'AW-10875950057';
+    // PENDENTE: colar aqui o rótulo da ação de conversão "Lead - Checklist Decreto SAC" criada no Google Ads
+    // (o trecho depois da barra em "AW-10875950057/XXXXXXXX"). Vazio = a conversão do Ads não é enviada.
+    var ADS_LEAD_LABEL = '';
+    gtag('js', new Date());
+    gtag('config', GA4_ID, { content_group: 'decreto-sac', page_type: 'landing_page', lead_magnet: 'checklist-decreto-sac' });
+    gtag('config', ADS_ID);
+    // Todos os eventos da página passam por aqui (GA4 e, no lead, Google Ads).
+    window.instantTrack = function (o) {
+      var p = {}; for (var k in o) { if (k !== 'event') p[k] = o[k]; }
+      gtag('event', o.event, p);
+      if (o.event === 'generate_lead' && ADS_LEAD_LABEL) {
+        gtag('event', 'conversion', { send_to: ADS_ID + '/' + ADS_LEAD_LABEL, transaction_id: o.lead_id || '' });
+      }
+    };
   </script>
 
   <meta charset="UTF-8" />
@@ -401,8 +407,6 @@
   </style>
 </head>
 <body>
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K2QS38PD" height="0" width="0" style="display:none;visibility:hidden" title="GTM"></iframe></noscript>
 
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 
@@ -758,7 +762,7 @@
       // Formulário Kwik da jornada MKT #10 — LP Checklist Decreto SAC.
       const FORM_ID = '01a23d4e-b593-7f4c-a4fd-a9aa5b71b0ac';
       const iframe = document.getElementById('kwik-form-' + FORM_ID);
-      const dl = window.dataLayer = window.dataLayer || [];
+      const dl = { push: function (o) { window.instantTrack(o); } };
 
       // 1) UTMs e click IDs: guarda a primeira origem da sessão e repassa ao iframe do Kwik
       //    (se o formulário tiver campos ocultos com estes nomes, a origem chega ao CRM).
@@ -797,14 +801,12 @@
         try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch(e) {}
         dl.push({
           event:'generate_lead', form_id:FORM_ID, lead_source:'kwik_form',
-          lead_magnet:'checklist-decreto-sac', transaction_id:data.submissionId,
-          utm_source:attr.utm_source || '(direct/organic)', utm_medium:attr.utm_medium || '',
-          utm_campaign:attr.utm_campaign || ''
+          lead_magnet:'checklist-decreto-sac', lead_id:data.submissionId
         });
         unlockChecklist(true);
       });
 
-      // 3) Cliques: CTAs internos (data-cta), WhatsApp e links de saída. Sem PII no dataLayer.
+      // 3) Cliques: CTAs internos (data-cta), WhatsApp e links de saída. Sem dados pessoais nos eventos.
       document.addEventListener('click', function (event) {
         const link = event.target.closest && event.target.closest('a[href]');
         if (!link) return;
@@ -1004,7 +1006,7 @@
         });
         try { localStorage.setItem(key, JSON.stringify({value:value, at:Date.now()})); } catch(e) {}
         banner.hidden = true;
-        window.dataLayer.push({event:'consent_updated', consent_analytics:value, consent_ads:value});
+        window.instantTrack({event:'consent_updated', consent_analytics:value, consent_ads:value});
         if (value === 'granted') loadClarity();
         else {
           if (window.clarity) window.clarity('consentv2', {analytics_Storage:'denied', ad_Storage:'denied'});
